@@ -1,0 +1,19 @@
+name: settlement-checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt pytest==8.4.2 ruff==0.14.5
+      - run: ruff check grid monitoring tests
+      - run: docker compose config --quiet
+      - run: python -m grid.data
+      - run: python -m pytest -q
