@@ -83,3 +83,14 @@ A short writable TEMP path helps on Windows. DVC is optional. With DVC installed
 - [Primary and sensitivity results](results/) · [Tests](tests/) · [Continuous integration](.github/workflows/ci.yml)
 
 
+
+### Match an independent registry run to the saved traces
+
+[registry.csv](results/registry.csv) records the original 156 MLflow model versions. To compare a fresh tracked run without overwriting the saved study, set GIT_SHA as above and run the following after Compose startup.
+
+```powershell
+docker compose run --rm --no-deps study --track --out runtime/replica
+docker compose run --rm --no-deps --entrypoint python study -m grid.manifest runtime/replica $env:GIT_SHA --out runtime/replica-index.csv
+```
+
+The check remaps local version numbers by promotion tick, compares forecast scores and outcome histories, and fails on inconsistent gate decisions.
