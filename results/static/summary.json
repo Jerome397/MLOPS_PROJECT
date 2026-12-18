@@ -1,0 +1,33 @@
+{
+  "config": {
+    "roll": 336,
+    "delay": 1,
+    "threshold": 0.8,
+    "interval": 336,
+    "cooldown": 336,
+    "min_labels": 336,
+    "train": 1344
+  },
+  "accuracy": 0.8452970297029703,
+  "balanced": 0.836465633656662,
+  "precision": 0.8465058968491462,
+  "recall": 0.7772749313075804,
+  "f1": 0.8104145601617796,
+  "auc": 0.9005212331293012,
+  "errors": 6750,
+  "matrix": [
+    [
+      22455,
+      2616
+    ],
+    [
+      4134,
+      14427
+    ]
+  ],
+  "attempts": 0,
+  "promotions": 0,
+  "seconds": 0,
+  "below": 4569,
+  "first": null
+}

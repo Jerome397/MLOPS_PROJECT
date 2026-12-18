@@ -11,10 +11,11 @@ const fs = require("node:fs");
     if(+last[1]<336) throw Error("No completed monitoring window");
     let j=samples.findLastIndex(s=>s[1]!==last[1]);
     let i=samples.findLastIndex((s,k)=>k<=j && +s[1]===0);
-    const from=(samples[Math.max(i,0)][0]-2)*1000;
-    const to=(samples[j+1][0]+4)*1000;
+    const from=Number(process.argv[2]) || (samples[Math.max(i,0)][0]-2)*1000;
+    const to=Number(process.argv[3]) || (samples[j+1][0]+4)*1000;
     fs.mkdirSync("results/figures",{recursive:true});
     for(const uid of ["live","ops"]){
+      await page.setViewportSize({width:1660,height:uid==="live"?1610:1000});
       await page.goto("http://127.0.0.1:3000/d/"+uid+"/elec2?orgId=1&from="+Math.floor(from)+"&to="+Math.ceil(to)+"&kiosk&theme=dark");
       await page.locator("canvas").first().waitFor({timeout:60000});
       await page.waitForTimeout(5500);
@@ -23,3 +24,4 @@ const fs = require("node:fs");
     }
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+

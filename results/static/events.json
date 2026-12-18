@@ -1,0 +1,16 @@
+[
+  {
+    "reason": "initial",
+    "tick": 0,
+    "train_start": 48,
+    "validation_start": 1344,
+    "available_through": 1679,
+    "seconds": 0.049827200011350214,
+    "old": null,
+    "new": 0.8541666666666666,
+    "promoted": true,
+    "before": 0,
+    "rolling": 0.0,
+    "after": 1
+  }
+]
