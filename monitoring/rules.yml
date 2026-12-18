@@ -1,0 +1,23 @@
+groups:
+- name: m2
+  rules:
+  - alert: ServiceUnreachable
+    expr: up{job="electricity"} == 0
+    for: 30s
+    labels: {severity: critical}
+    annotations: {summary: "Check API logs and readiness. See docs/RUNBOOK.md."}
+  - alert: PersistentInputShift
+    expr: elec_psi > 0.25 and on(policy) rate(elec_predictions_total[15s]) > 0
+    for: 15s
+    labels: {severity: warning}
+    annotations: {summary: "Check feature contract and validation reference before retraining."}
+  - alert: AccuracyLow
+    expr: elec_rolling < elec_threshold and on(policy) rate(elec_joined_total[15s]) > 0
+    for: 5s
+    labels: {severity: warning}
+    annotations: {summary: "Review delayed joins and gate history in MLflow."}
+  - alert: FeedbackStalled
+    expr: elec_pending > 0 and on(policy) increase(elec_joined_total[30s]) == 0
+    for: 30s
+    labels: {severity: critical}
+    annotations: {summary: "Inspect replay process and missing IDs."}

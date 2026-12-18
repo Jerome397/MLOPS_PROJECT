@@ -1,0 +1,70 @@
+name: esib-m2
+x-base: &base
+  image: esib-m2:local
+  volumes:
+    - state:/app/runtime
+    - ./data:/app/data
+    - ./results:/app/results
+  environment:
+    GIT_SHA: ${GIT_SHA:-unknown}
+    ROLL: ${ROLL:-336}
+    THRESHOLD: ${THRESHOLD:-0.80}
+    COOLDOWN: ${COOLDOWN:-336}
+    MIN_LABELS: ${MIN_LABELS:-336}
+    INTERVAL: ${INTERVAL:-336}
+    TRAIN: ${TRAIN:-1344}
+    DELAY: ${DELAY:-1}
+services:
+  prepare:
+    <<: *base
+    build: .
+    command: python -m grid.data
+  api:
+    <<: *base
+    depends_on:
+      prepare: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u;u.urlopen('http://localhost:8000/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+  mlflow:
+    <<: *base
+    depends_on:
+      api: {condition: service_healthy}
+    command: mlflow ui --backend-store-uri sqlite:////app/runtime/registry.db --host 0.0.0.0 --port 5000 --workers 1
+    ports: ["127.0.0.1:5000:5000"]
+  replay:
+    <<: *base
+    profiles: ["tools"]
+    depends_on:
+      api: {condition: service_healthy}
+    entrypoint: ["python","-m","grid.replay","--url","http://api:8000"]
+  study:
+    <<: *base
+    profiles: ["tools"]
+    entrypoint: ["python","-m","grid.study"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/rules.yml:/etc/prometheus/rules.yml:ro
+      - metrics:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.1
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/dashboards:/var/lib/grafana/dashboards:ro
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/live.json
+volumes:
+  state:
+  metrics:
