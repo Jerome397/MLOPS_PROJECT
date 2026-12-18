@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from anyio.to_thread import run_sync
 import os
 import uuid
 from collections import deque
@@ -12,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 import psutil
+from anyio.to_thread import run_sync
 from fastapi import FastAPI, HTTPException, Response
 from prometheus_client import (
     CONTENT_TYPE_LATEST,

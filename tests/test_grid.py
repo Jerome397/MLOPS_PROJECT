@@ -134,3 +134,49 @@ def test_tail_cannot_leak_into_resumed_predictions(monkeypatch, tmp_path):
         assert c.post("/feedback", json=fb).status_code == 409
         assert c.post("/feedback", json={**fb, "tick": 4}).is_success
         assert c.post("/predict", json={**req, "tick": 1}).status_code == 409
+
+
+def test_metrics_while_refitting(monkeypatch):
+    """Delay a fit deliberately and require the event loop to keep serving."""
+    import asyncio
+    import threading
+    from types import SimpleNamespace
+
+    from grid.api import metrics, predict
+
+    release = threading.Event()
+
+    class FitCompleted(Exception):
+        pass
+
+    def slow_fit():
+        entered.set()
+        if not release.wait(4):
+            raise TimeoutError("The event loop stalled during fitting")
+        raise FitCompleted
+
+    entered = threading.Event()
+    fake = SimpleNamespace(
+        draining=False,
+        total=1,
+        joined=1,
+        cfg=Config(),
+        due=lambda: True,
+        before=slow_fit,
+    )
+    monkeypatch.setitem(states, "static", fake)
+
+    async def check():
+        app.state.writer = asyncio.Lock()
+        task = asyncio.create_task(predict(SimpleNamespace(policy="static", tick=1)))
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+            assert (await metrics()).status_code == 200
+            assert not task.done() and app.state.writer.locked()
+        finally:
+            release.set()
+            with pytest.raises(FitCompleted):
+                await task
+        assert not app.state.writer.locked()
+
+    asyncio.run(check())
