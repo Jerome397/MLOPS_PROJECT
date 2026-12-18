@@ -169,3 +169,42 @@ dashboard(
         ],
     ],
 )
+
+# The replay policies can be one request apart at scrape time.
+# Final values are comparable after the simulator drains all three queues.
+gain = '(elec_accuracy - scalar(elec_accuracy{policy="static"}))'
+dashboard(
+    "cost",
+    "Elec2  /  Accuracy and training cost",
+    [
+        [
+            ("Accuracy gain over static", gain, "percentunit"),
+            (
+                "Additional correct calls per retraining attempt",
+                f"{gain} * elec_joined_total / (elec_attempts_total > 0)",
+                "short",
+            ),
+        ],
+        [
+            ("Retraining attempts", "elec_attempts_total", "short"),
+            (
+                "Candidates rejected",
+                "elec_attempts_total - elec_promotions_total",
+                "short",
+            ),
+            ("Promotions", "elec_promotions_total", "short"),
+        ],
+        [
+            (
+                "Recovery  ·  rolling accuracy minus floor",
+                "elec_rolling - elec_threshold",
+                "percentunit",
+            ),
+            (
+                "Errors to date",
+                "round((1 - elec_accuracy) * elec_joined_total)",
+                "short",
+            ),
+        ],
+    ],
+)

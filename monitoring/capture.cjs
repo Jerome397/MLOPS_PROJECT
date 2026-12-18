@@ -14,14 +14,15 @@ const fs = require("node:fs");
     const from=Number(process.argv[2]) || (samples[Math.max(i,0)][0]-2)*1000;
     const to=Number(process.argv[3]) || (samples[j+1][0]+4)*1000;
     fs.mkdirSync("results/figures",{recursive:true});
-    for(const uid of ["live","ops"]){
+    for(const uid of ["live","ops","cost"]){
       await page.setViewportSize({width:1660,height:uid==="live"?1610:1000});
       await page.goto("http://127.0.0.1:3000/d/"+uid+"/elec2?orgId=1&from="+Math.floor(from)+"&to="+Math.ceil(to)+"&kiosk&theme=dark");
       await page.locator("canvas").first().waitFor({timeout:60000});
       await page.waitForTimeout(5500);
       console.log(uid,from,to,(await page.locator("body").innerText()).slice(0,650));
-      await page.screenshot({path:"results/figures/grafana-"+uid+".png"});
+      await page.screenshot({path:"results/figures/"+(process.env.CAPTURE_PREFIX || "grafana-")+uid+".png"});
     }
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
