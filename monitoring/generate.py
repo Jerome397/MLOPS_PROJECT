@@ -26,86 +26,79 @@ def dashboard(uid, title, rows):
                     label = "{{feature}}"
                 if "threshold" in q:
                     label = "floor"
-                if (
-                    "{{" not in label
-                    or "policy" not in q
-                    and not any(
-                        s in q
-                        for s in [
-                            "elec_rolling",
-                            "elec_version",
-                            "elec_up",
-                            "elec_accuracy",
-                            "elec_pending",
-                            "elec_delay",
-                            "elec_confidence",
-                            "elec_attempts",
-                            "elec_promotions",
-                            "elec_joined",
-                            "elec_predictions",
-                        ]
-                    )
-                ):
-                    label = "floor" if "threshold" in q else name
+                if q in {
+                    "elec_cpu_percent",
+                    "elec_rss_bytes",
+                    "rate(elec_errors_total[15s])",
+                }:
+                    label = name
                 targets.append(
-                    dict(
-                        expr=q, legendFormat=label, refId=chr(65 + j), datasource=source
-                    )
+                    {
+                        "expr": q,
+                        "legendFormat": label,
+                        "refId": chr(65 + j),
+                        "datasource": source,
+                    }
                 )
-            defaults = dict(
-                unit=unit,
-                custom=dict(
-                    drawStyle="bars" if bar else "line",
-                    lineWidth=2,
-                    fillOpacity=70 if bar else 9,
-                    spanNulls=False,
-                    showPoints="never",
-                ),
-            )
+            defaults = {
+                "unit": unit,
+                "custom": {
+                    "drawStyle": "bars" if bar else "line",
+                    "lineWidth": 2,
+                    "fillOpacity": 70 if bar else 9,
+                    "spanNulls": False,
+                    "showPoints": "never",
+                },
+            }
             overrides = [
-                dict(
-                    matcher=dict(id="byName", options=k),
-                    properties=[
-                        dict(id="color", value=dict(mode="fixed", fixedColor=v))
+                {
+                    "matcher": {"id": "byName", "options": k},
+                    "properties": [
+                        {"id": "color", "value": {"mode": "fixed", "fixedColor": v}}
                     ],
-                )
+                }
                 for k, v in colors.items()
             ]
             panels.append(
-                dict(
-                    id=len(panels) + 1,
-                    title=name,
-                    type="timeseries",
-                    datasource=source,
-                    targets=targets,
-                    gridPos=dict(x=i * width, y=y, w=width, h=8),
-                    fieldConfig=dict(defaults=defaults, overrides=overrides),
-                    options=dict(
-                        legend=dict(
-                            showLegend=True,
-                            displayMode="list",
-                            placement="bottom",
-                            calcs=["lastNotNull"],
-                        ),
-                        tooltip=dict(mode="multi", sort="desc"),
-                    ),
-                )
+                {
+                    "id": len(panels) + 1,
+                    "title": name,
+                    "type": "timeseries",
+                    "datasource": source,
+                    "targets": targets,
+                    "gridPos": {"x": i * width, "y": y, "w": width, "h": 8},
+                    "fieldConfig": {"defaults": defaults, "overrides": overrides},
+                    "options": {
+                        "legend": {
+                            "showLegend": True,
+                            "displayMode": "list",
+                            "placement": "bottom",
+                            "calcs": ["lastNotNull"],
+                        },
+                        "tooltip": {"mode": "multi", "sort": "desc"},
+                    },
+                }
             )
         y += 8
-    data = dict(
-        uid=uid,
-        title=title,
-        schemaVersion=39,
-        version=1,
-        refresh="2s",
-        timezone="browser",
-        time={"from": "now-3m", "to": "now"},
-        panels=panels,
-        tags=["Elec2"],
-        links=[
-            dict(type="dashboards", tags=["Elec2"], includeVars=True, keepTime=True)
+    data = {
+        "uid": uid,
+        "title": title,
+        "schemaVersion": 39,
+        "version": 1,
+        "refresh": "2s",
+        "timezone": "browser",
+        "time": {"from": "now-3m", "to": "now"},
+        "panels": panels,
+        "tags": ["Elec2"],
+        "links": [
+            {
+                "type": "dashboards",
+                "tags": ["Elec2"],
+                "includeVars": True,
+                "keepTime": True,
+            }
         ],
-    )
+    }
     Path(__file__).with_name("dashboards").mkdir(exist_ok=True)
     (Path(__file__).with_name("dashboards") / (uid + ".json")).write_text(
         json.dumps(data, indent=2), encoding="utf8"

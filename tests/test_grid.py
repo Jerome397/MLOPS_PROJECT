@@ -98,9 +98,12 @@ def test_live_registry_replay(monkeypatch, tmp_path):
         ]
         assert lines[1]["request_id"] == lines[2]["request_id"]
         assert lines[2]["tick"] == lines[1]["tick"] + 1
-        body = dict(
-            policy="static", tick=1, truth="UP", request_id=lines[1]["request_id"]
-        )
+        body = {
+            "policy": "static",
+            "tick": 1,
+            "truth": "UP",
+            "request_id": lines[1]["request_id"],
+        }
         assert c.post("/feedback", json=body).status_code == 409
         assert states["static"].joined == 705
         monkeypatch.setattr("grid.core.gate", lambda a, b: True)
@@ -108,3 +111,26 @@ def test_live_registry_replay(monkeypatch, tmp_path):
         before = s.version
         s.fit("manual-test")
         assert s.registry.load()[2] == s.version > before
+
+
+def test_tail_cannot_leak_into_resumed_predictions(monkeypatch, tmp_path):
+    monkeypatch.setenv("ROOT", str(tmp_path))
+    monkeypatch.setenv("DELAY", "4")
+    with TestClient(app) as c:
+        x, _ = stream()
+        from grid.data import NAMES
+
+        features = dict(zip(NAMES, x[START].tolist()))
+        features["day"] = int(features["day"])
+        req = {"policy": "weekly", "tick": 0, "features": features}
+        assert (
+            c.post(
+                "/predict", json={**req, "features": {**features, "day": 9}}
+            ).status_code
+            == 422
+        )
+        rid = c.post("/predict", json=req).json()["request_id"]
+        fb = {"policy": "weekly", "request_id": rid, "truth": "UP", "tick": 1}
+        assert c.post("/feedback", json=fb).status_code == 409
+        assert c.post("/feedback", json={**fb, "tick": 4}).is_success
+        assert c.post("/predict", json={**req, "tick": 1}).status_code == 409

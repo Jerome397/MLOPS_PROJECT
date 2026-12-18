@@ -14,6 +14,7 @@ from .data import START, stream
 def analyze(base=Path("results")):
     x, y = stream()
     results = {}
+    print("Persistence accuracy", np.mean(y[START:] == y[START - 1 : -1]))
     figdir = base / "figures"
     figdir.mkdir(exist_ok=True)
     traces = {k: pd.read_csv(base / k / "trace.csv.gz") for k in POLICIES}

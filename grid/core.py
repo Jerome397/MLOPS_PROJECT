@@ -10,7 +10,7 @@ from sklearn.ensemble import GradientBoostingClassifier
 
 from .data import NAMES, START
 
-PARAM = dict(random_state=42, n_estimators=40, max_depth=2, learning_rate=0.1)
+PARAM = {"random_state": 42, "n_estimators": 40, "max_depth": 2, "learning_rate": 0.1}
 POLICIES = ("static", "weekly", "triggered")
 WEEK = 336
 
@@ -70,8 +70,11 @@ def gate(old, new):
     return new >= old + 0.02
 
 
+DEFAULT = Config()
+
+
 class Engine:
-    def __init__(self, policy, x, y, cfg=Config(), registry=None):
+    def __init__(self, policy, x, y, cfg=DEFAULT, registry=None):
         if policy not in POLICIES or len(y) != START or len(x) != START:
             raise ValueError("Expected exactly the initial five weeks")
         self.policy, self.cfg, self.registry = policy, cfg, registry
@@ -125,20 +128,20 @@ class Engine:
         old = float(self.model.score(vx, vy)) if self.version else None
         accept = old is None or gate(old, new)
         stop = START + self.joined
-        event = dict(
-            reason=reason,
-            tick=self.total,
-            train_start=stop - len(x),
-            validation_start=stop - WEEK,
-            available_through=stop - 1,
-            seconds=seconds,
-            old=old,
-            new=new,
-            promoted=accept,
-            before=self.version,
-            rolling=self.rolling,
-            after=self.version,
-        )
+        event = {
+            "reason": reason,
+            "tick": self.total,
+            "train_start": stop - len(x),
+            "validation_start": stop - WEEK,
+            "available_through": stop - 1,
+            "seconds": seconds,
+            "old": old,
+            "new": new,
+            "promoted": accept,
+            "before": self.version,
+            "rolling": self.rolling,
+            "after": self.version,
+        }
         if self.registry:
             model, ref, version = self.registry.record(model, ref, event, self.cfg)
         else:

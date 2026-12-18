@@ -14,16 +14,16 @@ from .data import START, stream
 
 def evaluate(y, p):
     z = p >= 0.5
-    return dict(
-        accuracy=m.accuracy_score(y, z),
-        balanced=m.balanced_accuracy_score(y, z),
-        precision=m.precision_score(y, z),
-        recall=m.recall_score(y, z),
-        f1=m.f1_score(y, z),
-        auc=m.roc_auc_score(y, p),
-        errors=int(sum(y != z)),
-        matrix=m.confusion_matrix(y, z).tolist(),
-    )
+    return {
+        "accuracy": m.accuracy_score(y, z),
+        "balanced": m.balanced_accuracy_score(y, z),
+        "precision": m.precision_score(y, z),
+        "recall": m.recall_score(y, z),
+        "f1": m.f1_score(y, z),
+        "auc": m.roc_auc_score(y, p),
+        "errors": int(sum(y != z)),
+        "matrix": m.confusion_matrix(y, z).tolist(),
+    }
 
 
 def run(policy, cfg, path, track=False, limit=None):
@@ -120,6 +120,8 @@ if __name__ == "__main__":
     a.add_argument("--out", default="results")
     args = a.parse_args()
     jobs = {p: (p, Config()) for p in POLICIES}
+    if args.extra and args.track:
+        a.error("Use isolated secondary simulations without --track")
     if args.extra:
         jobs = {f"delay{d}": ("triggered", Config(delay=d)) for d in [4, 48, 336]}
         jobs.update({f"roll{r}": ("triggered", Config(roll=r)) for r in [96, 672]})

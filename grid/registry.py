@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
+from importlib.metadata import version as package_version
 from pathlib import Path
 
 import mlflow
@@ -92,9 +93,13 @@ class Registry:
                     str(path),
                     serialization_format="cloudpickle",
                     pip_requirements=[
-                        "scikit-learn==1.7.2",
-                        "numpy==2.3.4",
-                        "mlflow==2.22.2",
+                        f"{package}=={package_version(package)}"
+                        for package in (
+                            "scikit-learn",
+                            "numpy",
+                            "mlflow",
+                            "cloudpickle",
+                        )
                     ],
                 )
                 (path / "reference.json").write_text(json.dumps(ref))
@@ -123,14 +128,23 @@ class Registry:
     def summary(self, result, path):
         with mlflow.start_run(experiment_id=self.exp, run_name="production replay"):
             mlflow.log_params(
-                dict(
-                    sha256=SHA,
-                    git=self.sha,
-                    production_start=1680,
-                    production_end=45311,
-                )
+                {
+                    "sha256": SHA,
+                    "git": self.sha,
+                    "production_start": 1680,
+                    "production_end": 45311,
+                }
             )
             mlflow.log_metrics(
                 {k: v for k, v in result.items() if isinstance(v, (float, int))}
             )
             mlflow.log_artifacts(str(path))
+            import pandas as pd
+            from matplotlib import pyplot as plt
+
+            trace = pd.read_csv(path / "trace.csv.gz")
+            fig, ax = plt.subplots(figsize=(9, 3), layout="constrained")
+            ax.plot(trace.tick, trace["rolling"], color="#007c76", linewidth=0.8)
+            ax.set(xlabel="Production tick", ylabel="Joined rolling accuracy")
+            mlflow.log_figure(fig, "rolling.png")
+            plt.close(fig)

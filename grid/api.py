@@ -105,6 +105,7 @@ async def lifespan(app):
         for k in POLICIES:
             s = Engine(k, x[:START], y[:START], cfg, Registry("live-" + k))
             s.pending = {}
+            s.draining = False
             s.recent = deque(maxlen=WEEK)
             s.log = (folder / (k + ".jsonl")).open("w", buffering=1)
             states[k] = s
@@ -150,16 +151,16 @@ async def ready():
 @app.get("/model-info")
 async def info():
     return {
-        k: dict(
-            version=s.version,
-            registry=s.registry.name,
-            config=vars(s.cfg),
-            next_tick=s.total,
-            pending=len(s.pending),
-            joined=s.joined,
-            accuracy=s.hits / max(1, s.joined),
-            attempts=len(s.events) - 1,
-        )
+        k: {
+            "version": s.version,
+            "registry": s.registry.name,
+            "config": vars(s.cfg),
+            "next_tick": s.total,
+            "pending": len(s.pending),
+            "joined": s.joined,
+            "accuracy": s.hits / max(1, s.joined),
+            "attempts": len(s.events) - 1,
+        }
         for k, s in states.items()
     }
 
@@ -174,7 +175,7 @@ async def metrics():
 @app.post("/predict")
 async def predict(r: Request):
     s = states[r.policy]
-    if r.tick != s.total or s.joined < max(0, r.tick - s.cfg.delay + 1):
+    if s.draining or r.tick != s.total or s.joined < max(0, r.tick - s.cfg.delay + 1):
         raise HTTPException(409, "Next tick or outstanding feedback required")
     if s.before():
         e = s.events[-1]
@@ -190,21 +191,21 @@ async def predict(r: Request):
     s.pending[rid] = (r.tick, x, pred, s.version)
     s.total += 1
     s.recent.append((x, pred))
-    out = dict(
-        request_id=str(rid),
-        tick=r.tick,
-        model_version=s.version,
-        prediction="UP" if pred else "DOWN",
-        probability=p,
-    )
+    out = {
+        "request_id": str(rid),
+        "tick": r.tick,
+        "model_version": s.version,
+        "prediction": "UP" if pred else "DOWN",
+        "probability": p,
+    }
     log(s, "prediction", features=r.features.model_dump(), **out)
     counters["predictions"].labels(s.policy).inc()
-    for key, value in dict(
-        version=s.version,
-        confidence=max(p, 1 - p),
-        pending=len(s.pending),
-        up_share=sum(z for _, z in s.recent) / len(s.recent),
-    ).items():
+    for key, value in {
+        "version": s.version,
+        "confidence": max(p, 1 - p),
+        "pending": len(s.pending),
+        "up_share": sum(z for _, z in s.recent) / len(s.recent),
+    }.items():
         gauges[key].labels(s.policy).set(value)
     if len(s.recent) == WEEK and (s.total % 12 == 0 or s.events[-1]["tick"] == r.tick):
         recent = [row for row, _ in s.recent]
@@ -222,6 +223,10 @@ async def feedback(r: Feedback):
     tick, x, pred, version = s.pending[r.request_id]
     if tick != s.joined or r.tick != tick + s.cfg.delay or r.tick < s.total:
         raise HTTPException(409, "Feedback must arrive in order at the due tick")
+    # Advancing past the prediction clock is only valid when flushing the tail.
+    # Seal this policy so a future label cannot enter a resumed replay.
+    if r.tick > s.total:
+        s.draining = True
     del s.pending[r.request_id]
     s.feedback(x, int(r.truth == "UP"), pred)
     log(
@@ -234,9 +239,11 @@ async def feedback(r: Feedback):
         correct=s.correct[-1],
     )
     counters["joined"].labels(s.policy).inc()
-    for key, value in dict(
-        accuracy=s.hits / s.joined, pending=len(s.pending), delay=r.tick - tick
-    ).items():
+    for key, value in {
+        "accuracy": s.hits / s.joined,
+        "pending": len(s.pending),
+        "delay": r.tick - tick,
+    }.items():
         gauges[key].labels(s.policy).set(value)
     if len(s.correct) == s.cfg.roll:
         gauges["rolling"].labels(s.policy).set(s.rolling)

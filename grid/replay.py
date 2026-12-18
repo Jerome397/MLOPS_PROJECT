@@ -22,19 +22,19 @@ def send(client, limit=1100, pace=0.03):
             i, k, rid = queue.popleft()
             client.post(
                 "/feedback",
-                json=dict(
-                    policy=k,
-                    request_id=rid,
-                    tick=t,
-                    truth="UP" if y[START + i] else "DOWN",
-                ),
+                json={
+                    "policy": k,
+                    "request_id": rid,
+                    "tick": t,
+                    "truth": "UP" if y[START + i] else "DOWN",
+                },
             ).raise_for_status()
         if t < n:
             features = dict(zip(NAMES, x[START + t].tolist()))
             features["day"] = int(features["day"])
             for k in status:
                 r = client.post(
-                    "/predict", json=dict(policy=k, tick=t, features=features)
+                    "/predict", json={"policy": k, "tick": t, "features": features}
                 ).raise_for_status()
                 queue.append((t, k, r.json()["request_id"]))
             if pace:
