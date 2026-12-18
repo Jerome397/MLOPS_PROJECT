@@ -1,0 +1,8 @@
+stages:
+  prepare:
+    cmd: python -m grid.data
+    deps:
+      - grid/data.py
+    outs:
+      - data/electricity.arff
+      - data/stream.npz
