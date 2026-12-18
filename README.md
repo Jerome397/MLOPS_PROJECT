@@ -35,7 +35,7 @@ Prepare downloads and validates OpenML 151. API startup fits, registers and relo
 |FastAPI|[Docs](http://127.0.0.1:8000/docs) · [Readiness](http://127.0.0.1:8000/ready) · [State](http://127.0.0.1:8000/model-info) · [Metrics](http://127.0.0.1:8000/metrics)|
 |MLflow|[Runs and models](http://127.0.0.1:5000)|
 |Prometheus|[Queries](http://127.0.0.1:9090) · [Alerts](http://127.0.0.1:9090/alerts)|
-|Grafana|[Model](http://127.0.0.1:3000/d/live/elec2) · [Operations](http://127.0.0.1:3000/d/ops/elec2)|
+|Grafana|[Model](http://127.0.0.1:3000/d/live/elec2) · [Operations](http://127.0.0.1:3000/d/ops/elec2) · [Cost](http://127.0.0.1:3000/d/cost/elec2)|
 
 ### Reproduce the study
 
@@ -43,9 +43,10 @@ Prepare downloads and validates OpenML 151. API startup fits, registers and relo
 docker compose run --rm --no-deps study --track
 docker compose run --rm --no-deps study --extra
 docker compose run --rm --no-deps --entrypoint python study -m grid.evidence
+docker compose run --rm --no-deps --entrypoint python study -m grid.economics
 ```
 
-Run after startup. These commands regenerate results in place. Primary study uses MLflow, sensitivity runs use isolated local models. All study settings are frozen in grid/core.py and grid/study.py. Version IDs, run IDs, wall times and platform-specific numeric rounding may vary. Archived results use ordinal version IDs. Use git diff to inspect changes. The figure command prints paired weekly intervals and persistence and creates case.csv, daily.csv and the two analysis figures.
+Run after startup. These commands regenerate results in place. Primary study uses MLflow, sensitivity runs use isolated local models. All study settings are frozen in grid/core.py and grid/study.py. Version IDs, run IDs, wall times and platform-specific numeric rounding may vary. Archived results use ordinal version IDs. Use git diff to inspect changes. The economics command writes economics.csv and the cost curve. The evidence command prints paired weekly intervals and persistence and creates case.csv, daily.csv and the two analysis figures.
 
 ### Full request-by-request replay
 
@@ -80,4 +81,5 @@ A short writable TEMP path helps on Windows. DVC is optional. With DVC installed
 - [Course alignment](docs/COURSE_ALIGNMENT.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Team summary](docs/PROJECT_SUMMARY.md)
 - [Live demo](docs/DEMO_GUIDE.md) · [Three-speaker script](docs/PRESENTATION.md) · [Editable report](report/M2.html)
 - [Primary and sensitivity results](results/) · [Tests](tests/) · [Continuous integration](.github/workflows/ci.yml)
+
 

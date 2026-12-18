@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<title>Concept drift and late labels | ESIB M2</title>
+<style>
+@page {size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#e4ebed;color:#172e42;font:10.8pt/1.4 "Segoe UI",Arial,sans-serif}
+section{width:210mm;height:297mm;background:white;margin:auto;padding:14mm 16mm 14mm;position:relative;break-after:page}
+section:last-child{break-after:auto}
+@media screen{section{margin:16px auto;box-shadow:0 1px 14px #20354d20}}
+header,footer{display:flex;justify-content:space-between;font:bold 9pt Arial;letter-spacing:1.2px;color:#086862}
+header{border-bottom:2px solid #087c75;padding-bottom:9px;margin-bottom:19px}
+footer{position:absolute;bottom:11mm;left:16mm;right:16mm;border-top:1px solid #b7cccc;padding-top:8px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{font: bold 27pt/1.1 Georgia;color:#122f44;letter-spacing:-.55px;margin-bottom:12px}
+h2{font-size:23pt}h3{font:bold 13pt Georgia;margin:16px 0 5px;color:#086862}
+p{margin-bottom:8px}b{color:#123e54}
+.lead{font:13pt/1.42 Georgia;color:#26495c;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:10.5pt;font-variant-numeric:tabular-nums}
+td,th{padding:6px;text-align:right;border-bottom:1px solid #cbdbdc}
+th{background:#123e54;color:white}td:first-child,th:first-child{text-align:left}
+tr:last-child{background:#e7f5f0}
+img{display:block;width:100%}
+figcaption,.refs{font-size:9.4pt;color:#40596b;line-height:1.35}
+figure{margin:10px 0}figcaption{margin-top:5px}
+a{color:#086862}
+.strip{padding:8px 12px;background:#eaf6f4;border-left:3px solid #087c75;font-size:10.5pt}
+</style>
+<section>
+<header><span>ESIB &nbsp; / &nbsp; MACHINE LEARNING OPERATIONS</span><span>M2 &nbsp; · &nbsp; FALL 2026</span></header>
+<h1>Concept drift and late labels</h1>
+<p class="lead">Weekly retraining prevented 69 more mistakes than a performance trigger across 43,632 forecasts. It required 105 additional training runs.</p>
+<h3>Abstract</h3>
+<p>We replayed electricity market observations with a one-settlement delay before feedback. Among three gradient boosting policies, weekly refitting had the highest observed accuracy. Triggered refitting saved 81.4% of training attempts. A separate persistence check slightly outscored both. The results support monitoring actual outcomes even when all measured input distributions appear stable.</p>
+<h3>What can be known at forecast time?</h3>
+<p>OpenML Electricity 151 (version 1) contains 45,312 half-hour observations from New South Wales. UP compares price with a trailing 24-hour average [1]. At the previous close we predict this next published class. A lower price than the preceding settlement can still be UP. We use the upcoming weekday and slot, the last price’s deviation from its trailing mean, and the previous changes in NSW price and demand.</p>
+<p>We retained file order because the normalized date reverses five times. The weekday and slot sequences yield 944 full days. After 48 warm-up rows, we fitted 40 depth-two trees on 1,296 rows, reserving week five for validation. The learning rate was 0.1 and the seed was 42. Initial validation accuracy was 85.42%.</p>
+<h3>Which policy wins, and what does it cost?</h3>
+<table><tr><th>Policy</th><th>Accuracy</th><th>UP recall</th><th>Errors</th><th>Refits</th><th>Promotions</th></tr>
+<tr><td>Static</td><td>84.53%</td><td>77.73%</td><td>6,750</td><td>0</td><td>0</td></tr>
+<tr><td>Weekly</td><td>85.26%</td><td>81.20%</td><td>6,431</td><td>129</td><td>7</td></tr>
+<tr><td>Triggered</td><td>85.10%</td><td>81.13%</td><td>6,500</td><td>24</td><td>5</td></tr></table>
+<figure><img src="../results/figures/policies.png"><figcaption>Figure 1. Four-week trailing accuracy smooths the display. Policy decisions use only one week of received outcomes. All three policies face the same traffic.</figcaption></figure>
+<p class="strip">Weekly prevented 2.47 errors per refit relative to static. Triggered prevented 10.42. These figures count every training attempt, including rejected candidates.</p>
+<footer><span>ELEC2 &nbsp; / &nbsp; EXPERIMENT</span><span>01 &nbsp; / &nbsp; 03</span></footer>
+</section>
+<section>
+<header><span>ESIB &nbsp; / &nbsp; M2</span><span>MONITORING AND FEEDBACK</span></header>
+<h2>Stable inputs can hide falling accuracy</h2>
+<p class="lead">With the same model in service, correct predictions fell from 296 to 271 across adjacent weeks. The highest feature PSI at eight daily checks was 0.0863.</p>
+<figure><img src="../results/figures/case.png"><figcaption>Figure 2. Triggered policy, trailing 336 forecasts. The endpoints at ticks 14,592 and 14,928 exclude the tick shown. Intermediate windows overlap. All five features remain below the 0.1 guide at these checks.</figcaption></figure>
+<h3>Which drift is consistent with this observation?</h3>
+<p>Covariate drift changes P(X). Prior shift changes P(Y). Concept drift changes P(Y|X). The observed 88.10% to 80.65% decline is consistent with concept drift because the mapping from similar inputs to outcomes could have changed. A fixed model’s prediction distribution cannot directly reveal a changed relationship. Only the joined outcomes establish the loss in accuracy.</p>
+<p>We compared validation and recent proportions using PSI = Σ (aᵢ − eᵢ) ln(aᵢ/eᵢ), with validation quintiles or weekday categories and half a count of smoothing per bin [2]. We selected the largest decline among 171 eligible pairs up to seven days apart. This is exploratory. Sampling variation, class mix, within-bin changes and changing feature correlations remain possible. The static model had no full calendar-aligned production week with all five PSIs below 0.1.</p>
+<h3>How much does feedback delay slow the response?</h3>
+<p>The first 336-outcome window below 80% ends at forecast 693. Its last outcome arrives at 693 + d. The replay delivers due labels before the next forecast. Increasing d by 47 periods therefore delayed the first fit by exactly 23.5 simulated hours.</p>
+<table><tr><th>Delay</th><th>First fit tick</th><th>Attempts</th><th>Promotions</th><th>Accuracy</th></tr>
+<tr><td>30 minutes</td><td>694</td><td>24</td><td>5</td><td>85.103%</td></tr>
+<tr><td>2 hours</td><td>697</td><td>24</td><td>5</td><td>85.105%</td></tr>
+<tr><td>1 day</td><td>741</td><td>24</td><td>5</td><td>85.096%</td></tr>
+<tr><td>1 week</td><td>1,029</td><td>24</td><td>5</td><td>85.064%</td></tr></table>
+<p>At tick 694 the candidate achieved 78.57% against 79.76% for the incumbent. The gate rejected it. The rolling metric recovered after 16 ticks without a release. The first triggered promotion occurred at tick 5,531. Reducing the window to 96 labels produced 76 attempts. Increasing it to 672 produced 13.</p>
+<footer><span>ELEC2 &nbsp; / &nbsp; DRIFT AND DELAY</span><span>02 &nbsp; / &nbsp; 03</span></footer>
+</section>
+<section>
+<header><span>ESIB &nbsp; / &nbsp; M2</span><span>DEPLOYMENT AND INTERPRETATION</span></header>
+<h2>How the release decision works</h2>
+<p>Docker Compose runs one FastAPI worker with separate policy states. Each prediction logs a UUID, timestamp, tick, inputs, class and model version. Feedback consumes that UUID once. Every 336 ticks the weekly policy refits. After 336 outcomes the trigger checks the trailing week against 80%, with a 336-tick cooldown after each attempt.</p>
+<p>We fit on up to four weeks preceding the latest labeled week. On that held-out week a candidate must gain at least two percentage points. MLflow stores the candidate, reference and gate report. A successful release moves @champion and reloads the registered version. Prometheus samples the service every second [2].</p>
+<figure><img style="width:66%;margin:auto" src="../results/figures/grafana-live.png"><figcaption>Figure 3. Actual Grafana capture of the first 6,000 HTTP forecasts per policy. From top to bottom, accuracy, refits and versions, PSI and UP share, cost and outstanding labels, then weekly and static PSI. Weekly released version 10 and triggered released version 8. Wall-clock sampling can miss individual ticks.</figcaption></figure>
+<h3>Conclusion and limits</h3>
+<p>The paired weekly bootstrap range for weekly minus triggered was −0.04 to +0.36 percentage points. Dependence across weeks limits inference. Under a fit budget we favor triggered among the three. Repeating the previous class reached 85.29%, so new market data, verified publication lags and a cost-sensitive persistence comparison should precede deployment.</p>
+<p class="refs">[1] Harries, Gama and Bifet. <a href="https://www.openml.org/d/151">Electricity, OpenML 151 v1</a>. Accessed 18 Dec 2026. &nbsp; [2] ESIB, MLOps Fall 2026, M2 brief, Ch. 7 slides 11–13 and 21–24, Ch. 8 slides 6–31. &nbsp; [3] <a href="https://github.com/Jerome397/MLOPS_PROJECT">Replication files</a>, docs/EXPERIMENTS.md and results/.</p>
+<footer><span>ELEC2 &nbsp; / &nbsp; LIVE EVIDENCE</span><span>03 &nbsp; / &nbsp; 03</span></footer>
+</section></html>
