@@ -1,0 +1,3 @@
+# MLflow 2.22 imports a pool class removed from SQLAlchemy 2.1.
+-r requirements.txt
+SQLAlchemy==2.0.43

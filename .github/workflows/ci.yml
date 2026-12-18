@@ -12,8 +12,9 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-      - run: pip install -r requirements.txt pytest==8.4.2 ruff==0.14.5
+      - run: pip install -r requirements-runtime.txt pytest==8.4.2 ruff==0.14.5
       - run: ruff check grid monitoring tests
       - run: docker compose config --quiet
       - run: python -m grid.data
       - run: python -m pytest -q
+

@@ -64,7 +64,7 @@ The full loop sends 261,792 POSTs. It can take many minutes. Reset the API befor
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt pytest==8.4.2 ruff==0.14.5
+python -m pip install -r requirements-runtime.txt pytest==8.4.2 ruff==0.14.5
 python -m grid.data
 python -m pytest -q
 ruff check grid monitoring tests
@@ -80,3 +80,4 @@ A short writable TEMP path helps on Windows. DVC is optional. With DVC installed
 - [Course alignment](docs/COURSE_ALIGNMENT.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Team summary](docs/PROJECT_SUMMARY.md)
 - [Live demo](docs/DEMO_GUIDE.md) · [Three-speaker script](docs/PRESENTATION.md) · [Editable report](report/M2.html)
 - [Primary and sensitivity results](results/) · [Tests](tests/) · [Continuous integration](.github/workflows/ci.yml)
+
