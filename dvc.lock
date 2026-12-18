@@ -5,8 +5,8 @@ stages:
     deps:
     - path: grid/data.py
       hash: md5
-      md5: 100275c96736cc2a10735168bc16d01d
-      size: 1806
+      md5: 95706b6c34d28b59ab8a89c99f9173ca
+      size: 2064
     outs:
     - path: data/electricity.arff
       hash: md5
