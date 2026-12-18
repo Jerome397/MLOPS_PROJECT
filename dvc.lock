@@ -1,0 +1,18 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m grid.data
+    deps:
+    - path: grid/data.py
+      hash: md5
+      md5: 100275c96736cc2a10735168bc16d01d
+      size: 1806
+    outs:
+    - path: data/electricity.arff
+      hash: md5
+      md5: 8ca97867d960ae029ae3a9ac2c923d34
+      size: 3092013
+    - path: data/stream.npz
+      hash: md5
+      md5: ad4ad0734be6908de1a8797f8f6b4cf0
+      size: 2175466
