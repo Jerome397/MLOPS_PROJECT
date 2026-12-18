@@ -26,7 +26,7 @@ At each tick the client delivers due outcomes and then sends the same five featu
 
 An eligible fit snapshots the last available training and validation rows. The newest week remains outside fitting. Both models score the identical validation set. Every tracked candidate gets a run, artifact, reference, version and challenger alias. If the gate passes, the loader verifies the candidate, moves champion, resolves its immutable version, reloads it and swaps model and reference together. A failed post-promotion load attempts to restore the old alias. This is a single-writer demonstration. Registry changes and memory updates are not a distributed transaction.
 
-Each synchronous fit blocks new requests. The p95 histogram measures model scoring only. Profile full request latency separately before production scaling. Prediction and feedback state is in process memory. JSONL is audit evidence, without automatic crash recovery. Restart from tick zero after interruption. No authentication is built in. Keep service ports on loopback and never import untrusted pickle artifacts.
+One asynchronous lock serializes policy writes. Eligible fits run on a worker thread while the event loop handles metrics and probes. Forecasts and joins wait for a completed fit. The p95 histogram measures model scoring only. Profile full request latency separately before production scaling. Prediction and feedback state is in process memory. JSONL is audit evidence, without automatic crash recovery. Restart from tick zero after interruption. No authentication is built in. Keep service ports on loopback and never import untrusted pickle artifacts.
 
 ## API examples
 

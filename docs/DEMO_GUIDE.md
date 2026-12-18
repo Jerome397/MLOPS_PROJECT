@@ -45,4 +45,3 @@ Match the two UUIDs. Verify 6,000 joins per policy with zero pending labels. The
 ## Recovery and fallback
 
 A nonzero next_tick means a session already consumed traffic. Restart the API before retrying. If the client reports 409 do not skip records. Restart from zero and review the log. For blank panels check the time picker, wait for 336 joined labels, inspect [targets](http://127.0.0.1:9090/targets) and use [the runbook](RUNBOOK.md). If Docker or the network fails, open [the archived model dashboard](../results/figures/grafana-live.png), [service health](../results/figures/grafana-ops.png), [the actual interval](../results/case.csv) and [the PDF](../report/M2.pdf). Say explicitly that these are recorded. The capture covers 6,000 forecasts per policy. The report statistics cover 43,632 each.
-

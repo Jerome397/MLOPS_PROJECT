@@ -7,4 +7,3 @@ COPY requirements-runtime.txt .
 RUN pip install --no-cache-dir -r requirements-runtime.txt
 COPY grid grid
 CMD ["uvicorn","grid.api:app","--host","0.0.0.0","--port","8000"]
-

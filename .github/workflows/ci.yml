@@ -17,4 +17,3 @@ jobs:
       - run: docker compose config --quiet
       - run: python -m grid.data
       - run: python -m pytest -q
-

@@ -1,6 +1,8 @@
 """Single-writer chronological stream. Restart creates a fresh replay session."""
 
+import asyncio
 import json
+from anyio.to_thread import run_sync
 import os
 import uuid
 from collections import deque
@@ -97,6 +99,7 @@ def log(s, kind, **fields):
 
 @asynccontextmanager
 async def lifespan(app):
+    app.state.writer = asyncio.Lock()
     cfg = Config.env()
     x, y = stream()
     folder = Path(os.getenv("ROOT", "runtime")) / "logs" / uuid.uuid4().hex
@@ -174,77 +177,88 @@ async def metrics():
 
 @app.post("/predict")
 async def predict(r: Request):
-    s = states[r.policy]
-    if s.draining or r.tick != s.total or s.joined < max(0, r.tick - s.cfg.delay + 1):
-        raise HTTPException(409, "Next tick or outstanding feedback required")
-    if s.before():
-        e = s.events[-1]
-        log(s, "fit", **e)
-        counters["attempts"].labels(s.policy).inc()
-        if e["promoted"]:
-            counters["promotions"].labels(s.policy).inc()
-    x = list(r.features.model_dump().values())
-    with latency.labels(s.policy).time():
-        p = float(s.model.predict_proba([x])[0, 1])
-    rid = uuid.uuid4()
-    pred = int(p >= 0.5)
-    s.pending[rid] = (r.tick, x, pred, s.version)
-    s.total += 1
-    s.recent.append((x, pred))
-    out = {
-        "request_id": str(rid),
-        "tick": r.tick,
-        "model_version": s.version,
-        "prediction": "UP" if pred else "DOWN",
-        "probability": p,
-    }
-    log(s, "prediction", features=r.features.model_dump(), **out)
-    counters["predictions"].labels(s.policy).inc()
-    for key, value in {
-        "version": s.version,
-        "confidence": max(p, 1 - p),
-        "pending": len(s.pending),
-        "up_share": sum(z for _, z in s.recent) / len(s.recent),
-    }.items():
-        gauges[key].labels(s.policy).set(value)
-    if len(s.recent) == WEEK and (s.total % 12 == 0 or s.events[-1]["tick"] == r.tick):
-        recent = [row for row, _ in s.recent]
-        for name, v in drift(s.ref, recent).items():
-            psi.labels(s.policy, name).set(v)
-        gauges["price_gap_mean"].labels(s.policy).set(sum(a[2] for a in recent) / WEEK)
-    return out
+    async with app.state.writer:
+        s = states[r.policy]
+        if (
+            s.draining
+            or r.tick != s.total
+            or s.joined < max(0, r.tick - s.cfg.delay + 1)
+        ):
+            raise HTTPException(409, "Next tick or outstanding feedback required")
+        # Keep the ordered writer while allowing scrapes and health checks during fitting.
+        if s.due() and await run_sync(s.before):
+            e = s.events[-1]
+            log(s, "fit", **e)
+            counters["attempts"].labels(s.policy).inc()
+            if e["promoted"]:
+                counters["promotions"].labels(s.policy).inc()
+        x = list(r.features.model_dump().values())
+        with latency.labels(s.policy).time():
+            p = float(s.model.predict_proba([x])[0, 1])
+        rid = uuid.uuid4()
+        pred = int(p >= 0.5)
+        s.pending[rid] = (r.tick, x, pred, s.version)
+        s.total += 1
+        s.recent.append((x, pred))
+        out = {
+            "request_id": str(rid),
+            "tick": r.tick,
+            "model_version": s.version,
+            "prediction": "UP" if pred else "DOWN",
+            "probability": p,
+        }
+        log(s, "prediction", features=r.features.model_dump(), **out)
+        counters["predictions"].labels(s.policy).inc()
+        for key, value in {
+            "version": s.version,
+            "confidence": max(p, 1 - p),
+            "pending": len(s.pending),
+            "up_share": sum(z for _, z in s.recent) / len(s.recent),
+        }.items():
+            gauges[key].labels(s.policy).set(value)
+        if len(s.recent) == WEEK and (
+            s.total % 12 == 0 or s.events[-1]["tick"] == r.tick
+        ):
+            recent = [row for row, _ in s.recent]
+            for name, v in drift(s.ref, recent).items():
+                psi.labels(s.policy, name).set(v)
+            gauges["price_gap_mean"].labels(s.policy).set(
+                sum(a[2] for a in recent) / WEEK
+            )
+        return out
 
 
 @app.post("/feedback")
 async def feedback(r: Feedback):
-    s = states[r.policy]
-    if r.request_id not in s.pending:
-        raise HTTPException(409, "Unknown or consumed request")
-    tick, x, pred, version = s.pending[r.request_id]
-    if tick != s.joined or r.tick != tick + s.cfg.delay or r.tick < s.total:
-        raise HTTPException(409, "Feedback must arrive in order at the due tick")
-    # Advancing past the prediction clock is only valid when flushing the tail.
-    # Seal this policy so a future label cannot enter a resumed replay.
-    if r.tick > s.total:
-        s.draining = True
-    del s.pending[r.request_id]
-    s.feedback(x, int(r.truth == "UP"), pred)
-    log(
-        s,
-        "feedback",
-        request_id=str(r.request_id),
-        tick=r.tick,
-        truth=r.truth,
-        model_version=version,
-        correct=s.correct[-1],
-    )
-    counters["joined"].labels(s.policy).inc()
-    for key, value in {
-        "accuracy": s.hits / s.joined,
-        "pending": len(s.pending),
-        "delay": r.tick - tick,
-    }.items():
-        gauges[key].labels(s.policy).set(value)
-    if len(s.correct) == s.cfg.roll:
-        gauges["rolling"].labels(s.policy).set(s.rolling)
-    return {"joined": s.joined, "rolling": s.rolling}
+    async with app.state.writer:
+        s = states[r.policy]
+        if r.request_id not in s.pending:
+            raise HTTPException(409, "Unknown or consumed request")
+        tick, x, pred, version = s.pending[r.request_id]
+        if tick != s.joined or r.tick != tick + s.cfg.delay or r.tick < s.total:
+            raise HTTPException(409, "Feedback must arrive in order at the due tick")
+        # Advancing past the prediction clock is only valid when flushing the tail.
+        # Seal this policy so a future label cannot enter a resumed replay.
+        if r.tick > s.total:
+            s.draining = True
+        del s.pending[r.request_id]
+        s.feedback(x, int(r.truth == "UP"), pred)
+        log(
+            s,
+            "feedback",
+            request_id=str(r.request_id),
+            tick=r.tick,
+            truth=r.truth,
+            model_version=version,
+            correct=s.correct[-1],
+        )
+        counters["joined"].labels(s.policy).inc()
+        for key, value in {
+            "accuracy": s.hits / s.joined,
+            "pending": len(s.pending),
+            "delay": r.tick - tick,
+        }.items():
+            gauges[key].labels(s.policy).set(value)
+        if len(s.correct) == s.cfg.roll:
+            gauges["rolling"].labels(s.policy).set(s.rolling)
+        return {"joined": s.joined, "rolling": s.rolling}

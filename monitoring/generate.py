@@ -24,7 +24,7 @@ def dashboard(uid, title, rows):
                 label = "{{policy}}" if "elec_" in q else name
                 if "psi" in q:
                     label = "{{feature}}"
-                if "threshold" in q:
+                if q == "max(elec_threshold)":
                     label = "floor"
                 if q in {
                     "elec_cpu_percent",
